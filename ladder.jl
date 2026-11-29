@@ -9,9 +9,11 @@
 #   - A `chart` block draws the table over it, or the tables that its `from` names, as a picture in SVG.
 #   - A `mermaid` block is a diagram, which the browser draws with Mermaid.
 #   - A `columns` block puts the blocks after it side by side.
-#   - A `view` block of a Julia file shows what the file's function `view` makes of the page's sums. The bytes of a
-#     .glb file show as a model that the mouse turns. A view of a picture shows the picture. The file that a view
-#     names goes beside the page as it is, so that Ladder, which reads the page's Markdown from the site, shows it.
+#   - A `result` block shows what its code, or the Julia file that it names, comes to. The file gets the page's sums
+#     that it uses by name, with their units. The bytes of a .glb file show as a model that the mouse turns.
+#   - A `view` block of a picture shows the picture, and of a web page the page.
+#   - The file that a view or a result names goes beside the page as it is, so that Ladder, which reads the page's
+#     Markdown from the site, shows it.
 #   - Formulas between $ and $$ go in as MathML, a callout like > [!NOTE] is a note in a box, and the footnotes go in
 #     the margin, as on the rest of the site.
 #
@@ -26,7 +28,6 @@
 @use "../Ladder/blocks/chart" => Charts
 @use "../Ladder/blocks/columns" => Columns
 @use "github.com/jkroso/Units.jl" => Units
-@use "github.com/jkroso/Units.jl/Money" => Cash
 @use "github.com/jkroso/JSON.jl/read"
 @use TOML
 
@@ -57,7 +58,7 @@ mutable struct Page
   mod::Module                       # where the page's sums and code run
   sums::Vector{Sum}                 # each sum of the page, from the top down
   given::Vector{Tuple{String,Any}}  # the names that a sheet has from the parts of the page over it
-  named::Dict{String,Any}           # what each sum that gives a name came to, for a view's function
+  named::Dict{String,Any}           # what each sum that gives a name came to, for the file of a `result` block
   tables::Vector{Table}
   blocks::Dict{Int,String}          # the HTML of each block, by the line that opens it
   files::Dict{String,Vector{UInt8}} # files that go beside the page, like a model that a view shows
@@ -75,6 +76,7 @@ page(path::AbstractString, text::AbstractString) = begin
   cd(() -> run!(p), dirname(p.path))
   for (i, k) in enumerate(p.kinds)
     k.kind == Kind.fence && k.level == 0 && k.lang == "view" && (p.blocks[i] = view_html(p, i))
+    k.kind == Kind.fence && k.level == 0 && k.lang == "result" && (p.blocks[i] = result_html(p, i))
     k.kind == Kind.fence && k.level == 0 && k.lang == "mermaid" && (p.blocks[i] = mermaid_html(p, i))
     k.kind == Kind.fence && k.level == 0 && k.lang in Columns.LANGS && (p.blocks[i] = "")
   end
@@ -369,18 +371,16 @@ end
 const PICTURES = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".avif")
 
 """
-The `view` block that opens on line `s`, as HTML. A view of a Julia file shows what its function `view` makes of the
-page's sums. A view of a picture shows the picture, and a view of a web page shows the page. Anything else, like a
-SolidCraft design, can't be shown on the site, so the block shows nothing. The file that the block names goes beside
-the page as it is, at the same place from the page, so that Ladder, which reads the page's Markdown, shows it.
+The `view` block that opens on line `s`, as HTML. A view of a picture shows the picture, and a view of a web page shows
+the page. Anything else, like a SolidCraft design or a Julia file, whose code Ladder shows, can't be shown on the site,
+so the block shows nothing. The file that the block names goes beside the page as it is, at the same place from the
+page, so that Ladder, which reads the page's Markdown, shows it.
 """
 view_html(p::Page, s::Int) = begin
   lines = filter(l -> !isempty(strip(l)), block_lines(p, s))
   isempty(lines) && return ""
   target = String(strip(lines[1]))
-  aspects = filter(!isnothing, [match(r"^\s*aspect\s*:\s*(\d+(?:\.\d+)?)\s*[:/]\s*(\d+(?:\.\d+)?)\s*$", l) for l in lines[2:end]])
-  aspect = isempty(aspects) ? nothing : aspects[1]
-  shape = aspect === nothing ? "aspect-ratio: 16 / 9" : "aspect-ratio: $(aspect[1]) / $(aspect[2])"
+  shape = shape_of(lines[2:end])
   occursin(r"^https?://", target) && return "<iframe class=\"view\" src=\"$(escape(target))\" style=\"$shape\"></iframe>"
   file = joinpath(dirname(p.path), target)
   beside(target) && isfile(file) && (p.files[target] = read(file))
@@ -388,18 +388,17 @@ view_html(p::Page, s::Int) = begin
     p.files[basename(file)] = read(file)
     return "<p><img src=\"$(escape(basename(file)))\" alt=\"\"></p>"
   end
-  if endswith(target, ".jl") && isfile(file)
-    made = try
-      m = Kip.require(file)
-      Base.invokelatest(isdefined, m, :view) ? Base.invokelatest(getglobal(m, :view), view_sums(p)) : nothing
-    catch err
-      @warn "The view of $target on line $s of $(basename(p.path)) went wrong" exception=err
-      nothing
-    end
-    made isa Vector{UInt8} && isglb(made) && return model_html(p, splitext(basename(file))[1], made, shape)
-  end
   @info "The view of $target on line $s of $(basename(p.path)) can't go on the web, so the page leaves it out"
   ""
+end
+
+"A line of a `view` or `result` block that sets how it shows, like `aspect: 16:9`, and holds no code, as Ladder has it"
+const SETTING = r"^\s*(aspect)\s*:\s*(.*?)\s*$"i
+
+"The shape that the lines of settings `lines` give a view or a model, as CSS: the width over the height, 16 / 9 if they say none"
+shape_of(lines) = begin
+  aspects = filter(!isnothing, [match(r"^\s*aspect\s*:\s*(\d+(?:\.\d+)?)\s*[:/]\s*(\d+(?:\.\d+)?)\s*$", l) for l in lines])
+  isempty(aspects) ? "aspect-ratio: 16 / 9" : "aspect-ratio: $(aspects[1][1]) / $(aspects[1][2])"
 end
 
 "True when the name `target` of a view's file is in the page's folder, or a folder in it, so that it can go beside the page"
@@ -438,39 +437,120 @@ catch
   nothing
 end
 
-"The SI units that a view's function gets amounts in, as Ladder gives them, with the kilogram for mass"
-const SI_UNITS = ((Units.Length, Units.m), (Units.Mass, Units.kg), (Units.Time, Units.s), (Units.Current, Units.A),
-                  (Units.Temperature, Units.K))
+# --- what code comes to ------------------------------------------------------------------
 
 """
-What a view's function gets for the value `x` of a sum, as Ladder gives it: a number, true or false, or words. An
-amount is a number in SI units: 70m is 70, 150kW is 150000 and 98% is 0.98. Money is a number of its currency.
+The `result` block that opens on line `s`, as HTML: what its code, or the Julia file that it names, comes to, as
+Ladder's `result` block shows it. The bytes of a .glb file show as a model that the mouse turns, and any other value
+as text. Code in the block runs in the page's module. A file runs in a module of its own: see `run_file`. A line like
+`aspect: 16:9` sets the shape of a model. The file goes beside the page as it is, as a view's does.
 """
-script_value(x::Bool) = x
-script_value(x::AbstractString) = String(x)
-script_value(x::Real) = Float64(x)
-script_value(x::Units.Unit) = try
-  bits, _ = Units.flatten_units(typeof(x))
-  i = findfirst(u -> Units.unwrap(u) <: Cash.Money, bits)
-  i === nothing || (x = x / Units.unwrap(bits[i])(1))
-  x isa Units.Unit || return Float64(x)
-  si = nothing
-  for d in Units.dimensions(typeof(x))
-    D = Units.unwrap(d)
-    D <: Units.NullDimension && continue
-    j = findfirst(((kind, _),) -> D <: kind, SI_UNITS)
-    j === nothing && return nothing
-    u = SI_UNITS[j][2]^Units.power(d)
-    si = si === nothing ? u : si * u
+result_html(p::Page, s::Int) = begin
+  lines = block_lines(p, s)
+  # A line of settings is no code. It's left empty, so each line of the code keeps its number in the page.
+  code = join([occursin(SETTING, l) ? "" : l for l in lines], '\n')
+  named = result_named(code)
+  file = joinpath(dirname(p.path), named)
+  isempty(named) || !beside(named) || !isfile(file) || (p.files[named] = read(file))
+  value = try
+    isempty(named) ? Base.invokelatest(include_string, p.mod, "\n"^s * code, p.path) : run_file(p, file)
+  catch err
+    @warn "The result on line $s of $(basename(p.path)) went wrong" exception=err
+    return ""
   end
-  si === nothing ? convert(Float64, x) : Float64(convert(si, x).value)
-catch
-  nothing
+  value isa Vector{UInt8} && isglb(value) &&
+    return model_html(p, isempty(named) ? "result-$s" : splitext(basename(named))[1], value, shape_of(filter(l -> occursin(SETTING, l), lines)))
+  value === nothing ? "" : "<pre class=\"result\">$(escape(value isa AbstractString ? String(value) : Base.invokelatest(shown, value)))</pre>"
 end
-script_value(x) = nothing
 
-"The sums of the page that give a name, as a view's function gets them: each name with its value in SI units"
-view_sums(p::Page) = Dict{String,Any}(name => v for (name, v) in ((n, script_value(x)) for (n, x) in p.named) if v !== nothing)
+"The name of the Julia file that the code of a `result` block names, when its only line is one, or else \"\""
+result_named(code::AbstractString) = begin
+  lines = filter(l -> !isempty(strip(l)), split(code, '\n'))
+  length(lines) == 1 && occursin(r"^[^\s()\[\]{}\"'`=,;#]+\.jl$", strip(lines[1])) ? String(strip(lines[1])) : ""
+end
+
+"""
+What the Julia file `file` of a `result` block comes to, run as Ladder runs it: in a module of its own, with the units
+that a sheet has. The module gets each sum of the page whose name the file's code uses and doesn't make itself, with
+its units: !`loop_d = 30mm` gives it `loop_d`, which is 30mm. So a name that the file makes, like a constant `tubes`,
+never clashes with a sum of the same name.
+"""
+run_file(p::Page, file::AbstractString) = begin
+  code = read(file, String)
+  m = newmodule()
+  wanted = used_names(code)
+  for (name, value) in p.named
+    Symbol(name) in wanted && Core.eval(m, Expr(:(=), Symbol(name), QuoteNode(value)))
+  end
+  cd(() -> Base.invokelatest(include_string, ex -> own_units(m, ex), m, code, file), dirname(file))
+end
+
+"""
+The names that `code` uses and doesn't give a value at its top level, as Ladder has them: a file of a `result` block
+gets the page's sums with these names, and no others.
+"""
+used_names(code::AbstractString) = begin
+  all = try Meta.parseall(code) catch; return Set{Symbol}() end
+  used = Set{Symbol}()
+  walk(x) = x isa Symbol ? push!(used, x) : x isa Expr ? foreach(walk, x.args) : nothing
+  walk(all)
+  setdiff!(used, filter(!isnothing, made_name.(all.args)))
+end
+
+"The name that `ex`, an expression at the top of some code, gives a value, like `f` for `f(x) = 2x`, or nothing"
+made_name(ex) = begin
+  while Meta.isexpr(ex, :macrocall)
+    ex = ex.args[end]
+  end
+  Meta.isexpr(ex, (:const, :global)) && (ex = ex.args[1])
+  ex isa Expr || return nothing
+  target = ex.head in (:(=), :function, :abstract) ? ex.args[1] : ex.head == :struct ? ex.args[2] : nothing
+  # f(x)::T where T, and P{T} <: Q
+  while target isa Expr && target.head in (:where, :(::), :call, :curly, :(<:))
+    target = target.args[1]
+  end
+  target isa Symbol ? target : nothing
+end
+
+"""
+The expression `ex` of some code that runs in `m`, with `function bar end` before it for each unit, like `bar`, that
+it defines a function of, so that the function is the code's own and not a method of the unit's, as Ladder does it
+"""
+own_units(m::Module, ex) = begin
+  found = filter(n -> unit_of(m, n), defined_names!(Symbol[], ex))
+  isempty(found) ? ex : Expr(:toplevel, (Expr(:function, n) for n in unique(found))..., ex)
+end
+
+"The names of the functions that the expression `ex` defines, like `f` for `f(x) = x`, added to `out`"
+defined_names!(out::Vector{Symbol}, ex) = begin
+  if Meta.isexpr(ex, (:block, :toplevel))
+    foreach(x -> defined_names!(out, x), ex.args)
+  elseif Meta.isexpr(ex, :macrocall) && length(ex.args) > 2
+    defined_names!(out, last(ex.args))
+  elseif definition(ex)
+    lhs = ex.args[1]
+    while Meta.isexpr(lhs, (:where, :(::))) && !isempty(lhs.args)
+      lhs = lhs.args[1]
+    end
+    Meta.isexpr(lhs, :call) && lhs.args[1] isa Symbol && push!(out, lhs.args[1])
+  end
+  out
+end
+
+"True when the expression `ex` defines a function, with a macro like `@inline` before it or not"
+definition(ex) = Meta.isexpr(ex, :function, 2) || (Meta.isexpr(ex, :(=), 2) && calls(ex.args[1])) ||
+                 (Meta.isexpr(ex, :macrocall) && length(ex.args) > 2 && definition(last(ex.args)))
+
+"True when the code `lhs` is what a function's definition starts with, like `f(x)` or `f(x::T) where T`"
+calls(lhs) = Meta.isexpr(lhs, :call) || (Meta.isexpr(lhs, (:where, :(::))) && !isempty(lhs.args) && calls(lhs.args[1]))
+
+"True when the name `n` in the module `m` is a unit of a sheet that `m` has with `using`, and not a name of its own"
+unit_of(m::Module, n::Symbol) = begin
+  sheet = units()
+  Base.invokelatest(isdefined, sheet, n) && Base.invokelatest(isdefined, m, n) || return false
+  n in Base.invokelatest(names, m; all=true, imported=true) && return false
+  Base.invokelatest(getglobal, m, n) === Base.invokelatest(getglobal, sheet, n)
+end
 
 # --- columns -----------------------------------------------------------------------------
 

@@ -104,13 +104,15 @@ mktempdir() do dir
 end
 
 # A page of Ladder's (a Markdown page with sums, sheets, charts or views) is made with Ladder's own code: each sum shows
-# what it came to, a sheet is a table, a chart is a picture, and a view of a Julia file shows what its `view` makes.
-# The page is a link to a page in another folder, and its view finds the Julia file beside the page itself.
+# what it came to, a sheet is a table, a chart is a picture, and a result block shows what its code or Julia file comes
+# to. The page is a link to a page in another folder, and its result finds the Julia file beside the page itself.
 mktempdir() do top
   pages, dir = mkpath(joinpath(top, "pages")), mkpath(joinpath(top, "site"))
   write(joinpath(pages, "model.jl"), """
-    # The bytes of a .glb file, with what the page gives it after them
-    view(sums) = vcat(Vector{UInt8}("glTF"), zeros(UInt8, 16), Vector{UInt8}(string(sums["watts"])))
+    # The bytes of a .glb file, with the watts that the page gives it after them. The page's price is no price here.
+    const price = 1
+    model(w) = vcat(Vector{UInt8}("glTF"), zeros(UInt8, 16), Vector{UInt8}(string(price * w / W)))
+    model(watts)
     """)
   write(joinpath(pages, "design.sc"), "the bytes of a SolidCraft design")
   write(joinpath(pages, "sums.md"), """
@@ -147,8 +149,13 @@ mktempdir() do top
     design.sc
     ```
 
-    ```view
+    ```result
     model.jl
+    aspect: 2:1
+    ```
+
+    ```result
+    watts * 3
     ```
 
     [^a]: A note.
@@ -171,8 +178,12 @@ mktempdir() do top
   @test occursin("class=\"footnote-ref\"", page) && occursin("<div class=\"footnote-def\" id=\"fn-a\"><p>A note.</p></div>", page)
   # The view of the design can't go on the site, so the columns have one column left, and are no columns
   @test !occursin("class=\"columns\"", page) && occursin("<model-viewer class=\"view\" src=\"model.glb\"", page)
-  @test String(files["model.glb"][21:end]) == "2000.0"   # 2kW, in SI units
-  # The files that the views name go beside the page as they are, for Ladder to show, but they get no page
+  @test occursin("style=\"aspect-ratio: 2 / 1\"></model-viewer>", page)
+  # The file got the page's 2kW by name, with its unit, and kept its own price
+  @test String(files["model.glb"][21:end]) == "2000"
+  # Code in the block runs in the page's module
+  @test occursin("<pre class=\"result\">6kW</pre>", page)
+  # The files that the views and results name go beside the page as they are, for Ladder to show, but they get no page
   @test files["model.jl"] == read(joinpath(pages, "model.jl")) && files["design.sc"] == read(joinpath(pages, "design.sc"))
   @test !haskey(files, "model.html") && !haskey(files, "design.html")
   @test occursin("model-viewer.min.js", page) && !occursin("mermaid.esm", page)
