@@ -155,8 +155,9 @@ blockquote.callout::before { content: none; }
 blockquote.callout .callout-title { margin-bottom: 0.35em; color: var(--accent); font-weight: 620; }
 
 /* footnotes: notes in the margin beside the line that calls them, or gathered at the end when there's no margin */
+/* A dot just after the word or full stop that calls the note, with its own room, so the next word starts after it */
 .footnote-ref {
-  position: absolute; width: 0.42em; height: 0.42em; margin: 0.36em 0 0 0.1em;
+  display: inline-block; width: 0.42em; height: 0.42em; margin: 0 0.04em 0 0.03em; vertical-align: 0.3em; overflow: hidden;
   border-radius: 50%; background: var(--accent); color: transparent; text-decoration: none;
 }
 .footnote-def {
@@ -170,7 +171,7 @@ blockquote.callout .callout-title { margin-bottom: 0.35em; color: var(--accent);
 .footnote-def p:last-child { margin: 0; }
 @media (max-width: 89rem) {
   .footnote-ref {
-    position: static; width: auto; height: auto; margin: 0 0 0 0.05em;
+    display: inline; overflow: visible; vertical-align: baseline; width: auto; height: auto; margin: 0 0 0 0.05em;
     background: none !important; color: var(--fn, var(--accent)); font-size: 0.85em; font-variant-numeric: lining-nums;
   }
   .footnote-def {
