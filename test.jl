@@ -150,6 +150,15 @@ mktempdir() do top
     2025-03-19 | 8
     ```
 
+    ```chart
+    kind: waffle
+    title: Power
+
+    Source | Made
+    Wind | 60 TWh
+    Gas | 40 TWh
+    ```
+
     ```columns
     2
     ```
@@ -184,6 +193,8 @@ mktempdir() do top
   # taller by both, so the bars have as much room as before.
   @test occursin(">Part</text>", page) && occursin(">Cost</text>", page)
   @test occursin(r"<svg class=\"narrow\"[^>]* viewBox=\"0 0 360 296\"", page)
+  # A waffle is a hundred cells, and its first tab is the picture
+  @test occursin("<figcaption>Power</figcaption>", page) && occursin(">60%</text>", page) && occursin(">Made, 100 TWh</text>", page)
   # A heatmap of days is a calendar, with a square for each day as strong as its number
   @test occursin("<figcaption>Runs</figcaption>", page) && occursin(">Km:  13 in 2025</text>", page) && occursin("fill-opacity=\"0.75\"", page)
   @test occursin("class=\"footnote-ref\"", page) && occursin("<div class=\"footnote-def\" id=\"fn-a\"><p>A note.</p></div>", page)
