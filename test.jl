@@ -151,6 +151,14 @@ mktempdir() do top
     ```
 
     ```chart
+    kind: sparkline
+
+    Day | Users | Signups
+    Mon | 120 | 12
+    Tue | 150 | 9
+    ```
+
+    ```chart
     kind: waffle
     title: Power
 
@@ -193,6 +201,8 @@ mktempdir() do top
   # taller by both, so the bars have as much room as before.
   @test occursin(">Part</text>", page) && occursin(">Cost</text>", page)
   @test occursin(r"<svg class=\"narrow\"[^>]* viewBox=\"0 0 360 296\"", page)
+  # Sparklines are side by side in the wide picture, and one above the other in the narrow one
+  @test occursin(">+25%</text>", page) && occursin(">−25%</text>", page) && occursin("fill-opacity=\"0.12\"", page)
   # A waffle is a hundred cells, and its first tab is the picture
   @test occursin("<figcaption>Power</figcaption>", page) && occursin(">60%</text>", page) && occursin(">Made, 100 TWh</text>", page)
   # A heatmap of days is a calendar, with a square for each day as strong as its number
