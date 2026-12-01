@@ -141,6 +141,15 @@ mktempdir() do top
     title: What the parts cost
     ```
 
+    ```chart
+    kind: heatmap
+    title: Runs
+
+    Day | Km
+    2025-03-17 | 5
+    2025-03-19 | 8
+    ```
+
     ```columns
     2
     ```
@@ -175,6 +184,8 @@ mktempdir() do top
   # taller by both, so the bars have as much room as before.
   @test occursin(">Part</text>", page) && occursin(">Cost</text>", page)
   @test occursin(r"<svg class=\"narrow\"[^>]* viewBox=\"0 0 360 296\"", page)
+  # A heatmap of days is a calendar, with a square for each day as strong as its number
+  @test occursin("<figcaption>Runs</figcaption>", page) && occursin(">Km:  13 in 2025</text>", page) && occursin("fill-opacity=\"0.75\"", page)
   @test occursin("class=\"footnote-ref\"", page) && occursin("<div class=\"footnote-def\" id=\"fn-a\"><p>A note.</p></div>", page)
   # The view of the design can't go on the site, so the columns have one column left, and are no columns
   @test !occursin("class=\"columns\"", page) && occursin("<model-viewer class=\"view\" src=\"model.glb\"", page)
