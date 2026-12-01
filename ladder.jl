@@ -98,6 +98,8 @@ newmodule() = begin
   Core.eval(m, :(using .SheetUnits))
   Core.eval(m, :(const Kip = $Kip))
   Core.eval(m, :(using .Kip))
+  # `sparkline`, which draws a small line of numbers in a line of text, as Ladder does
+  Core.eval(m, :(const sparkline = $(Charts.sparkline)))
   m
 end
 
@@ -210,8 +212,27 @@ end
 "`body` with the HTML of each sum in place of its mark: what it came to, with its code for the mouse to show"
 sums_shown(p::Page, body::AbstractString) = replace(body, MARK => m -> begin
   s = p.sums[parse(Int, match(MARK, m)[1])]
+  s.value isa Charts.Sparkline && return "<span class=\"sum\" title=\"$(escape(s.code))\">$(spark_html(p, s.value))</span>"
   "<span class=\"sum$(s.failed ? " failed" : "")\" title=\"$(escape(s.code))\">$(escape(s.text))</span>"
 end)
+
+"""
+A sparkline in a line of text as a picture: its own numbers, or the column of the table that it names, as Ladder finds
+the table. It's as big as the text around it.
+"""
+spark_html(p::Page, s) = begin
+  values, labels = s.values, String[]
+  if !isempty(s.column)
+    k = isempty(s.from) ? findfirst(t -> Charts.has_column(s, t.rows), p.tables) : named_table(p, s.from)
+    if k === nothing
+      values = Union{Nothing,Float64}[]
+    else
+      t = p.tables[k]
+      values, labels = Charts.spark_column(s, t.rows, headed=t.headed, by_first=t.ranged, values=t.values)
+    end
+  end
+  Charts.spark_svg(values, colour=SERIES[1], dim="#6e6352", label=isempty(s.column) ? "A sparkline" : "A sparkline of $(s.column)")
+end
 
 # --- tables, sheets and charts -----------------------------------------------------------
 

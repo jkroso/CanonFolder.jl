@@ -150,6 +150,8 @@ mktempdir() do top
     2025-03-19 | 8
     ```
 
+    The parts cost !`sparkline("Cost")`, and a week went !`sparkline(12, 9, 14)`.
+
     ```chart
     kind: sparkline
 
@@ -201,6 +203,9 @@ mktempdir() do top
   # taller by both, so the bars have as much room as before.
   @test occursin(">Part</text>", page) && occursin(">Cost</text>", page)
   @test occursin(r"<svg class=\"narrow\"[^>]* viewBox=\"0 0 360 296\"", page)
+  # A sparkline in a line of text is a small picture of the column that it names, or of its own numbers
+  @test occursin("<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"spark\"", page) && occursin("aria-label=\"A sparkline of Cost\"><polyline", page)
+  @test count("class=\"spark\"", page) == 2 && !occursin("`sparkline` not defined", page)
   # Sparklines are side by side in the wide picture, and one above the other in the narrow one
   @test occursin(">+25%</text>", page) && occursin(">−25%</text>", page) && occursin("fill-opacity=\"0.12\"", page)
   # A waffle is a hundred cells, and its first tab is the picture
