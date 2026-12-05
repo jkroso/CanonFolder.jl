@@ -375,7 +375,8 @@ const NARROW = 360.0   # how wide a chart is on a phone, in the units of its pic
 
 "A picture in SVG of what a chart shows, `wide` by `tall`, with the class `class`, as wide as the space it's in. `paint` is as Charts.svg has it."
 chart_svg(d, kind, wide, tall, class; paint=Dict{Int,String}()) = begin
-  marks = Charts.plot(d, kind, wide, tall, measure)
+  # A slope chart draws the rows that the `colours` line names in colour
+  marks = Charts.plot(d, kind, wide, tall, measure; painted=keys(paint))
   svg = Charts.svg(marks, wide, tall, colours=SERIES, ink="#2b2620", dim="#6e6352", line="#ddd1b8", surface="#f5efe1",
                    family="Literata, Georgia, serif", paint=paint)
   replace(replace(svg, r" width=\"[\d.]+\"" => "", count=1), "<svg " => "<svg class=\"$class\" ", count=1)
