@@ -163,6 +163,7 @@ mktempdir() do top
     ```chart
     kind: waffle
     title: Power
+    colours: Wind = #123456
 
     Source | Made
     Wind | 60 TWh
@@ -198,6 +199,8 @@ mktempdir() do top
   @test occursin(r"<span class=\"sum failed\" title=\"nope \+ 1\">[^<]*nope", page)
   @test occursin(r"<th>Triple</th><td><code>watts \* 3</code></td><td class=\"result\">6,?000W|6kW", page)
   @test occursin("<figcaption>What the parts cost</figcaption>", page)
+  # A chart's colours line colours its rows in the picture too
+  @test occursin("fill=\"#123456\"", page)
   @test occursin("<svg class=\"wide\"", page) && occursin("<svg class=\"narrow\"", page) && occursin("30 USD", page)
   # The column that names the bars is under them, and the one column drawn is at the top of its numbers. The picture is
   # taller by both, so the bars have as much room as before.

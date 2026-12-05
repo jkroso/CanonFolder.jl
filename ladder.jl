@@ -364,18 +364,20 @@ chart_html(p::Page, s::Int, part::Real) = begin
                c.kind == :sparkline ? Charts.spark_tall(d, wide) : (c.kind == :pie ? PIE_H : PLOT_H) + Charts.axis_room(d, c.kind)
   # A phone shows a picture laid out for a narrow page, with its words as big as the wide one's
   wide = max(WIDE * part, NARROW)
-  pictures = [chart_svg(d, c.kind, wide, tall(wide), "wide"), chart_svg(d, c.kind, NARROW, tall(NARROW), "narrow")]
+  # The colours that the block's `colours` line gives its columns or its rows
+  paint = Charts.paint(c, d, c.kind)
+  pictures = [chart_svg(d, c.kind, wide, tall(wide), "wide"; paint), chart_svg(d, c.kind, NARROW, tall(NARROW), "narrow"; paint)]
   title = isempty(c.title) ? "" : "<figcaption>$(escape(c.title))</figcaption>\n"
   "<figure class=\"chart\">\n$title$(join(pictures, '\n'))\n</figure>"
 end
 
 const NARROW = 360.0   # how wide a chart is on a phone, in the units of its picture
 
-"A picture in SVG of what a chart shows, `wide` by `tall`, with the class `class`, as wide as the space it's in"
-chart_svg(d, kind, wide, tall, class) = begin
+"A picture in SVG of what a chart shows, `wide` by `tall`, with the class `class`, as wide as the space it's in. `paint` is as Charts.svg has it."
+chart_svg(d, kind, wide, tall, class; paint=Dict{Int,String}()) = begin
   marks = Charts.plot(d, kind, wide, tall, measure)
   svg = Charts.svg(marks, wide, tall, colours=SERIES, ink="#2b2620", dim="#6e6352", line="#ddd1b8", surface="#f5efe1",
-                   family="Literata, Georgia, serif")
+                   family="Literata, Georgia, serif", paint=paint)
   replace(replace(svg, r" width=\"[\d.]+\"" => "", count=1), "<svg " => "<svg class=\"$class\" ", count=1)
 end
 
