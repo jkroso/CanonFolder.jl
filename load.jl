@@ -275,7 +275,7 @@ function ast_to_dom(node)
       children = collect_children()
       @dom[:span children...]
     else
-      DOM.Text(get(node, :literal, ""))
+      DOM.Text(node.literal)
     end
   end
 end
